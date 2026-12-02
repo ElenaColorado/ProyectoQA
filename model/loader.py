@@ -1,12 +1,19 @@
+import json
 import os
+import pathlib
 
 
 def get_predictor():
-    """Elige el predictor según la variable PREDICTOR del .env."""
-    kind = os.environ.get("PREDICTOR", "dummy").lower()
-    if kind == "dummy":
-        from model.dummy import DummyPredictor
-        return DummyPredictor()
-    raise NotImplementedError(
-        "PREDICTOR=real todavía no está conectado (lo entrega Elena)."
-    )
+    """PREDICTOR=dummy|real decide cuál se carga."""
+    if os.getenv("PREDICTOR", "dummy") == "real":
+        from model.predictor import RealPredictor  # lo entrega Elena
+
+        return RealPredictor(os.getenv("MODEL_PATH", "model/weights/model.onnx"))
+    from model.dummy import DummyPredictor
+
+    return DummyPredictor()
+
+
+def load_model_card():
+    path = pathlib.Path(__file__).parent / "model_card.json"
+    return json.loads(path.read_text(encoding="utf-8"))

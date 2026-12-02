@@ -1,27 +1,18 @@
-from typing import List, Literal, Optional
-from pydantic import BaseModel
+from typing import Annotated, Literal, Optional
+
+from pydantic import BaseModel, Field
 
 
 class Detection(BaseModel):
-    label: str
-    confidence: float
-    bbox: List[float]  # [x1, y1, x2, y2]
+    bbox: Annotated[list[float], Field(min_length=4, max_length=4)]  # [x, y, w, h] en píxeles
+    score: float = Field(ge=0, le=1)
+    label: Optional[str] = None  # solo en modo c
 
 
 class PredictResponse(BaseModel):
     verdict: Literal["OK", "DEFECTO"]
-    confidence: float
+    confidence: float = Field(ge=0, le=1)
     mode: Literal["a", "b", "c"]
-    detections: Optional[List[Detection]] = None  # solo modos b y c
-    label: Optional[str] = None                   # solo modo c
-    image_size: List[int]                         # [ancho, alto]
+    detections: Optional[list[Detection]] = None  # solo modos b y c
+    image_size: Annotated[list[int], Field(min_length=2, max_length=2)]
     inference_ms: float
-
-
-class InfoResponse(BaseModel):
-    team: str
-    station: str
-    version: str
-    mode: Literal["a", "b", "c"]
-    model: str
-    timestamp: str

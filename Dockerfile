@@ -1,12 +1,14 @@
 FROM python:3.11-slim
 
 WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
-COPY requirements-api.txt .
-RUN pip install --no-cache-dir -r requirements-api.txt
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-COPY model ./model
-COPY service ./service
+COPY service/ service/
+COPY model/ model/
+COPY samples/ samples/
 
 EXPOSE 8000
 
