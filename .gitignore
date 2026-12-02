@@ -230,3 +230,8 @@ outputs/
 # Variables privadas
 .env
 .env.*
+
+!.env.example
+.venv/
+
+logs/predictions.jsonl
