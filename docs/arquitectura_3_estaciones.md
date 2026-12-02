@@ -1,38 +1,32 @@
-# Arquitectura para 3 estaciones
+# Arquitectura de 3 estaciones (PC08, PC10, PC12)
+
+## Estaciones
+| Estación | Proceso | Estado |
+|---|---|---|
+| PC08 | Enderezado | Diseñada (misma arquitectura), no implementada |
+| PC10 | Montaje | Diseñada (misma arquitectura), no implementada |
+| PC12 | Inyectado | Implementada y desplegada (esta entrega) |
 
 ## Principio
-Cada estación de inspección tiene **su propio contenedor de inferencia**, con el mismo contrato de API y su propio modelo. Los registros de todas las estaciones se envían a un almacenamiento central.
+Una estación = un contenedor de inferencia propio. Las tres usan **el mismo contrato de API** (`GET /health`, `GET /info`, `POST /predict`) y el mismo formato de respuesta, de modo que la interfaz, las pruebas y el monitoreo no cambian de una estación a otra. Lo único que cambia por estación es el modelo, sus datos y su umbral.
 
-```
-Estación 1 (PC12 Inyectado)  → contenedor api  ─┐
-Estación 2 (por definir)      → contenedor api  ─┼→ almacenamiento central de logs
-Estación 3 (por definir)      → contenedor api  ─┘        │
-                                                          └→ panel / UI IMAVISION
-```
+## Qué es igual en las tres
+- Contrato de API (C3) y formato de `model_card.json` (C4), que alimenta `/info`.
+- Interfaz del predictor (C2): `predict(img) -> {verdict, confidence, detections}`.
+- Formato del registro de predicciones (C5), con el campo `station` en cada línea (PC08, PC10 o PC12).
+- Autenticación HTTP Basic en `/info` y `/predict`, y `/health` sin autenticación.
+- Imagen Docker base y `docker-compose`: una entrada de servicio por estación.
 
-## Qué es igual en las tres estaciones
-- La misma imagen de Docker y el mismo contrato: `GET /health`, `GET /info`, `POST /predict`.
-- La misma forma de autenticación (HTTP Basic) y el mismo formato de respuesta.
-- El mismo `Dockerfile`, `docker-compose.yml` y `scripts/smoke_test.ps1`.
+## Qué es distinto por estación
+- Modelo y versión (`model_name`, `model_version`), versión de datos (`data_version`) y umbral (`threshold`, `review_band`).
+- Defectos que detecta, propios del proceso (enderezado, montaje o inyectado).
+- Puerto interno y nombre del servicio en el compose.
 
-## Qué cambia en cada estación
-- La variable `STATION` (por ejemplo `PC12`), que aparece en `/info` y en cada línea del log.
-- El modelo y su umbral de decisión, porque cada estación tiene defectos distintos.
-- La cámara y la iluminación (en el caso de PC12: Basler ace 2, vistas V1, V2 y V3).
-- Las credenciales, una por estación.
+## Servicios compartidos (diseño)
+- **Almacenamiento central de registros:** los registros JSONL de las tres estaciones se envían a un mismo lugar y se distinguen por el campo `station`.
+- **Registro de modelos (MLflow):** un modelo registrado por estación, con su versión y métricas; el servicio carga la versión marcada como activa.
+- **Monitoreo:** tablero único con latencia, tasa de DEFECTO y casos en revisión, filtrable por estación.
+- **Despliegue blue/green:** el mismo procedimiento para cada estación (ver `docs/blue_green.md`).
 
-## Por qué un contenedor por estación
-- **Aislamiento:** si falla una estación, las otras siguen funcionando.
-- **Latencia:** la inferencia ocurre en la planta, cerca de la cámara (edge), sin depender de la red para decidir.
-- **Actualización independiente:** cada estación hace su propio blue/green.
-- **Escalado simple:** agregar una estación es copiar la configuración y cambiar `STATION`, el modelo y las credenciales.
-
-## Datos centralizados
-- Cada predicción se registra con `station`, hora, veredicto, confianza, versión del modelo y tiempo de inferencia.
-- Los registros se suben de forma asíncrona (cola local) a un almacenamiento central, de modo que un corte de red no detiene la inspección.
-- La UI IMAVISION filtra por estación y muestra el estado de las tres.
-
-## Riesgos y límites
-- Si una estación pierde conexión, trabaja con su cola local y sincroniza al reconectarse.
-- El modelo de cada estación debe versionarse por separado (model card propia).
-- Las estaciones 2 y 3 se definen con el plan de planta; aquí se describe la arquitectura, no su modelo.
+## Alcance de esta entrega
+Solo **PC12 (Inyectado)** está implementada: API, contenedor, túnel público y pruebas de humo. PC08 y PC10 se describen como diseño: reutilizan la misma imagen y el mismo contrato, y añadir una estación consiste en agregar su modelo, su `model_card.json` y una entrada de servicio en el compose.
